@@ -75,6 +75,7 @@ a{color:var(--mint);display:block;text-align:center;padding:14px;font-weight:700
 <label>Vokal (avtomatik balansga qo‘shimcha): <output></output> dB<input id="vocalDb" type="range" min="-12" max="12" step="0.5" value="0"></label>
 <label>Minus: <output></output> dB<input id="backDb" type="range" min="-18" max="6" step="0.5" value="0"></label>
 <label>Reverb: <output></output><input id="reverb" type="range" min="0" max="0.5" step="0.01" value="0.15"></label>
+<label><input id="trim" type="checkbox" checked> Vokal tugaganda qo‘shiqni tugatish</label>
 <button id="remix" type="button">Qayta miks qilish</button></fieldset>
 <button id="start" type="button" disabled>Ishlovni boshlash</button>
 <p id="status" class="muted" role="status">Ikkala audio faylni tanlang.</p>
@@ -115,10 +116,11 @@ tracks.forEach(track => {
   const input = track.querySelector('input');
   const info = track.querySelector('small');
   const audio = track.querySelector('audio');
-  let file = null, url = null;
+  let file = null, url = null, token = 0;
 
   function reset(message, bad) {
-    track.file = null;
+    token++;
+    track.file = track.buf = null;
     clearResult();
     audio.pause();
     audio.removeAttribute('src');
@@ -132,26 +134,43 @@ tracks.forEach(track => {
     update();
     playing();
   }
-  function load(picked) {
+  async function load(picked) {
     file = picked;
     if (!file) return reset('Bosing yoki faylni shu yerga tashlang', false);
     reset('Tekshirilmoqda…', false);
+    const mine = token;
+    let bytes, blob, kind, buf;
+    try {
+      bytes = await file.arrayBuffer();
+      if (!bytes.byteLength) throw new Error('empty');
+    } catch (e) {
+      if (mine === token) reset('Telefon faylni ochib bermadi yoki u bo‘sh. Faylni telefon xotirasiga (Download) saqlab, o‘sha yerdan tanlang.', true);
+      return;
+    }
+    blob = new Blob([bytes], { type: file.type });
+    kind = format(new Uint8Array(bytes, 0, Math.min(12, bytes.byteLength)));
+    try { buf = await decode(bytes); }
+    catch (e) {
+      if (mine === token) reset(e.long ? e.message : 'Audio ochilmadi (fayl ichidagi format: ' + kind + '). Faylni qayta MP3 yoki WAV qilib saqlang.', true);
+      return;
+    }
+    if (mine !== token) return;
     track.file = file;
-    url = URL.createObjectURL(file);
+    track.buf = buf;
+    url = URL.createObjectURL(blob);
+    audio.onerror = () => {
+      audio.onerror = null;
+      URL.revokeObjectURL(url);
+      url = URL.createObjectURL(wav(buf));
+      audio.src = url;
+    };
     audio.src = url;
-  }
-
-  audio.onloadedmetadata = () => {
-    const sec = Math.round(audio.duration);
-    const time = isFinite(sec) ? ', ' + Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0') : '';
-    info.textContent = file.name + ' (' + (file.size / 1048576).toFixed(1) + ' MB' + time + ')';
     audio.hidden = false;
+    const sec = Math.round(buf.duration);
+    info.textContent = file.name + ' (' + (file.size / 1048576).toFixed(1) + ' MB, ' + Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0') + ')';
     track.classList.add('ready');
     update();
-  };
-  audio.onerror = () => {
-    if (url) reset('Bu faylni o‘qib bo‘lmadi. Boshqa audio tanlang.', true);
-  };
+  }
   audio.onplay = audio.onpause = audio.onended = playing;
 
   input.onchange = () => load(input.files[0]);
@@ -169,6 +188,16 @@ tracks.forEach(track => {
 ['dragover', 'drop'].forEach(name => window.addEventListener(name, e => e.preventDefault()));
 
 // --- Audio ishlov ---
+// Fayl nomiga emas, ichidagi birinchi baytlarga qarab formatni aniqlash
+function format(h) {
+  const t = String.fromCharCode.apply(null, h);
+  if (t.startsWith('ID3') || (h[0] === 255 && (h[1] & 224) === 224)) return 'MP3 yoki AAC';
+  if (t.slice(4, 8) === 'ftyp') return 'M4A/MP4';
+  if (t.startsWith('#!AMR')) return 'AMR';
+  if (t.startsWith('OggS')) return 'OGG';
+  if (t.startsWith('RIFF')) return 'WAV';
+  return 'noma’lum';
+}
 const SR = 44100;
 const $ = id => document.getElementById(id);
 var cache = null, busy = false, outUrl = null;
@@ -186,9 +215,9 @@ function clearResult() {
   ['manual', 'result', 'save'].forEach(id => $(id).hidden = true);
   $('result').pause();
 }
-async function decode(file) {
-  const buf = await new OfflineAudioContext(1, 1, SR).decodeAudioData(await file.arrayBuffer());
-  if (buf.duration > 360) throw new Error('Har bir fayl 6 daqiqadan qisqa bo‘lsin.');
+async function decode(bytes) {
+  const buf = await new OfflineAudioContext(1, 1, SR).decodeAudioData(bytes);
+  if (buf.duration > 360) throw Object.assign(new Error('Fayl 6 daqiqadan uzun. Qisqaroq qism tanlang.'), { long: true });
   return buf;
 }
 function level(d) {
@@ -335,7 +364,7 @@ function shift(d, sr, track, ratio) {
   return out;
 }
 function wav(buf) {
-  const ch = [buf.getChannelData(0), buf.getChannelData(1)], n = buf.length, view = new DataView(new ArrayBuffer(44 + n * 4));
+  const ch = [buf.getChannelData(0), buf.getChannelData(buf.numberOfChannels > 1 ? 1 : 0)], n = buf.length, view = new DataView(new ArrayBuffer(44 + n * 4));
   let peak = 0;
   ch.forEach(c => { for (let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(c[i])); });
   const gain = peak > 0.89 ? 0.89 / peak : 1;
@@ -361,7 +390,9 @@ async function processVocal(buf) {
 }
 async function mix() {
   const data = cache, offset = Number($('offset').value) / 1000;
-  const length = Math.max(data.back.length, data.vocal.length + Math.round(offset * SR)) + SR;
+  const vocalEnd = data.vocal.length + Math.round(offset * SR) + 2 * SR;
+  const full = Math.max(data.back.length, vocalEnd);
+  const length = $('trim').checked ? Math.max(SR, vocalEnd) : full;
   const voice = await processVocal(data.vocal);
   const backDb = Number($('backDb').value);
   const auto = level(data.back.getChannelData(0)).rms + backDb + 1.5 - level(voice.getChannelData(0)).rms;
@@ -369,7 +400,10 @@ async function mix() {
   const gain = db => { const g = ctx.createGain(); g.gain.value = Math.pow(10, db / 20); return g; };
   const back = ctx.createBufferSource();
   back.buffer = data.back;
-  back.connect(gain(backDb)).connect(ctx.destination);
+  const fade = gain(backDb);
+  fade.gain.setValueAtTime(fade.gain.value, Math.max(0, length / SR - 2));
+  fade.gain.linearRampToValueAtTime(0, length / SR);
+  back.connect(fade).connect(ctx.destination);
   const src = ctx.createBufferSource();
   src.buffer = voice;
   const out = gain(Math.max(-30, Math.min(30, auto)) + Number($('vocalDb').value));
@@ -398,10 +432,10 @@ async function run(job) {
 }
 start.onclick = () => run(async () => {
   clearResult();
-  const files = tracks.map(t => t.file);
-  const same = () => tracks.every((t, i) => t.file === files[i]);
+  const files = tracks.map(t => t.buf);
+  const same = () => tracks.every((t, i) => t.buf === files[i]);
   status.textContent = 'Fayllar o‘qilmoqda…';
-  const back = await decode(files[0]), raw = await decode(files[1]);
+  const back = files[0], raw = files[1];
   const mono = new Float32Array(raw.length);
   for (let c = 0; c < raw.numberOfChannels; c++) { const x = raw.getChannelData(c); for (let i = 0; i < x.length; i++) mono[i] += x[i] / raw.numberOfChannels; }
   status.textContent = 'Shovqin tozalanmoqda…'; await pause();
@@ -424,6 +458,7 @@ start.onclick = () => run(async () => {
   } catch (e) {}
   if (!same()) return;
   cache = { back: back, vocal: vocal };
+  $('offset').max = Math.round(back.duration * 1000);
   $('offset').value = sync.ms; $('vocalDb').value = 0; $('backDb').value = -2; $('reverb').value = reverb;
   labels();
   status.textContent = 'Miks qilinmoqda…';
