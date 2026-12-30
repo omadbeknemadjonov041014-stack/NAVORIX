@@ -149,9 +149,21 @@ tracks.forEach(track => {
     }
     blob = new Blob([bytes], { type: file.type });
     kind = format(new Uint8Array(bytes, 0, Math.min(12, bytes.byteLength)));
+    let problem = null;
     try { buf = await decode(bytes); }
-    catch (e) {
-      if (mine === token) reset(e.long ? e.message : 'Audio ochilmadi (fayl ichidagi format: ' + kind + '). Faylni qayta MP3 yoki WAV qilib saqlang.', true);
+    catch (e) { problem = e; }
+    if (!problem || !problem.long) {
+      try {
+        const fixed = kind === 'M4A/MP4' || kind === 'WAV' || kind === 'OGG' ? null : repairMp3(new Uint8Array(await blob.arrayBuffer()));
+        if (fixed && fixed.sec > (buf ? buf.duration : 0) + 3) {
+          const clean = new Blob(fixed.parts, { type: 'audio/mpeg' });
+          const better = await decode(await clean.arrayBuffer());
+          if (!buf || better.duration > buf.duration + 3) { buf = better; blob = clean; problem = null; }
+        }
+      } catch (e) { if (e.long) { buf = null; problem = e; } }
+    }
+    if (!buf) {
+      if (mine === token) reset(problem.long ? problem.message : 'Audio ochilmadi (fayl ichidagi format: ' + kind + '). Faylni qayta MP3 yoki WAV qilib saqlang.', true);
       return;
     }
     if (mine !== token) return;
@@ -168,6 +180,7 @@ tracks.forEach(track => {
     audio.hidden = false;
     const sec = Math.round(buf.duration);
     info.textContent = file.name + ' (' + (file.size / 1048576).toFixed(1) + ' MB, ' + Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0') + ')';
+    if (kind !== 'WAV' && file.size * 8 / buf.duration > 1500000) info.textContent += '. Diqqat: hajmiga nisbatan juda qisqa ochildi, fayl buzilgan bo‘lishi mumkin.';
     track.classList.add('ready');
     update();
   }
@@ -214,6 +227,35 @@ function clearResult() {
   cache = null;
   ['manual', 'result', 'save'].forEach(id => $(id).hidden = true);
   $('result').pause();
+}
+// MP3 kadrlarini qayta yig'ish: noto'g'ri uzunlik yozuvi va oradagi keraksiz baytlar tashlanadi
+function repairMp3(d) {
+  function frame(i) {
+    if (d[i] !== 255 || (d[i + 1] & 224) !== 224) return null;
+    const ver = (d[i + 1] >> 3) & 3, bi = d[i + 2] >> 4, si = (d[i + 2] >> 2) & 3;
+    if (ver === 1 || ((d[i + 1] >> 1) & 3) !== 1 || bi === 0 || bi === 15 || si === 3) return null;
+    const v1 = ver === 3;
+    const br = (v1 ? [0,32,40,48,56,64,80,96,112,128,160,192,224,256,320] : [0,8,16,24,32,40,48,56,64,80,96,112,128,144,160])[bi];
+    const rate = [44100, 48000, 32000][si] / (v1 ? 1 : ver === 2 ? 2 : 4);
+    return { len: Math.floor((v1 ? 144 : 72) * br * 1000 / rate) + ((d[i + 2] >> 1) & 1), rate: rate, sec: (v1 ? 1152 : 576) / rate };
+  }
+  const groups = {};
+  for (let i = 0; i + 4 < d.length;) {
+    if (d[i] === 73 && d[i + 1] === 68 && d[i + 2] === 51) {
+      i += 10 + ((d[i + 6] & 127) << 21 | (d[i + 7] & 127) << 14 | (d[i + 8] & 127) << 7 | (d[i + 9] & 127));
+      continue;
+    }
+    const f = frame(i);
+    if (!f || (i + f.len + 4 < d.length && !frame(i + f.len) && String.fromCharCode(d[i + f.len], d[i + f.len + 1], d[i + f.len + 2]) !== 'ID3')) { i++; continue; }
+    const part = d.subarray(i, i + f.len);
+    if (!/Xing|Info|VBRI/.test(String.fromCharCode.apply(null, part.subarray(0, 48)))) {
+      const g = groups[f.rate] || (groups[f.rate] = { parts: [], sec: 0 });
+      g.parts.push(part);
+      g.sec += f.sec;
+    }
+    i += f.len;
+  }
+  return Object.values(groups).sort((a, b) => b.sec - a.sec)[0] || null;
 }
 async function decode(bytes) {
   const buf = await new OfflineAudioContext(1, 1, SR).decodeAudioData(bytes);
