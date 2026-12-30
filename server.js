@@ -8,44 +8,51 @@ const html = String.raw`<!doctype html>
 <meta name="theme-color" content="#090d16">
 <title>NAVORIX</title>
 <style>
-:root{color-scheme:dark;--bg:#090d16;--panel:#121a29;--line:#29364b;--text:#f5f7fb;--muted:#9aa8bd;--mint:#62e2c2;--err:#ff9b9b}
+:root{color-scheme:dark;--bg:#16101f;--panel:#221a30;--line:#3b2f52;--text:#fbf6ef;--muted:#b7a9cc;--amber:#ffb547;--coral:#ff6f7d;--err:#ff9b9b}
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% -15%,#243956,transparent 60%) var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.5}
-header,main{max-width:900px;margin:0 auto;padding-left:18px;padding-right:18px}
-header{padding-top:calc(18px + env(safe-area-inset-top));font-weight:850}
-header span{color:var(--mint)}
-main{padding-top:32px;padding-bottom:calc(32px + env(safe-area-inset-bottom))}
-h1{font-size:clamp(30px,7vw,48px);line-height:1.1;letter-spacing:-.02em;margin:0 0 12px}
-.muted{color:var(--muted)}
-.eq{display:flex;align-items:center;gap:4px;height:44px;margin:22px 0}
-.eq i{flex:1;height:100%;border-radius:4px;background:var(--mint);opacity:.35;transform:scaleY(var(--h));transition:transform .3s,opacity .3s}
-.eq.on i{opacity:.9;animation:eq .9s ease-in-out infinite alternate;animation-delay:var(--d)}
-@keyframes eq{from{transform:scaleY(.15)}to{transform:scaleY(1)}}
-.files{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
-.track{min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:12px}
-.drop{display:block;position:relative;border:1px dashed #53647d;border-radius:12px;padding:20px 14px;text-align:center;cursor:pointer;overflow-wrap:anywhere;transition:border-color .2s,background .2s,transform .2s}
-.drop:hover,.drop.over{border-color:var(--mint);background:#62e2c214}
-.drop.over{transform:scale(1.02)}
-.drop:focus-within{outline:2px solid var(--mint);outline-offset:2px}
+[hidden]{display:none!important}
+body{margin:0;min-height:100vh;background:radial-gradient(circle at 15% 0,#4a2352,transparent 45%),radial-gradient(circle at 100% 30%,#53301f,transparent 40%) var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.5}
+header,main{max-width:760px;margin:0 auto;padding-left:16px;padding-right:16px}
+header{display:flex;align-items:center;gap:10px;padding-top:calc(16px + env(safe-area-inset-top));font-weight:900;letter-spacing:.18em}
+header:before{content:"";width:12px;height:12px;border-radius:50%;background:var(--coral);animation:rec 1.6s ease-in-out infinite}
+@keyframes rec{50%{box-shadow:0 0 0 8px #ff6f7d00;opacity:.55}}
+main{padding-top:24px;padding-bottom:calc(32px + env(safe-area-inset-bottom))}
+h1{font-size:clamp(32px,9vw,54px);line-height:1.05;letter-spacing:-.03em;margin:0 0 10px;background:linear-gradient(100deg,var(--amber),var(--coral),var(--amber));background-size:200%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:glow 7s linear infinite}
+@keyframes glow{to{background-position:-200%}}
+.muted,.tip{color:var(--muted)}
+.tip{font-size:14px}
+.eq{display:flex;align-items:center;gap:3px;height:48px;margin:18px 0}
+.eq i{flex:1;height:100%;border-radius:9px;background:linear-gradient(var(--amber),var(--coral));opacity:.4;transform:scaleY(var(--h))}
+.eq.on i{opacity:1;animation:eq .7s ease-in-out infinite alternate;animation-delay:var(--d)}
+@keyframes eq{from{transform:scaleY(.12)}to{transform:scaleY(1)}}
+.track,fieldset{background:#221a30e6;border:1px solid var(--line);border-radius:22px;padding:14px;margin:0 0 14px;min-width:0;animation:up .5s ease both}
+.track:nth-child(2){animation-delay:.1s}
+@keyframes up{from{opacity:0;transform:translateY(16px)}}
+legend{font-weight:800;color:var(--amber);padding:0 8px}
+.drop{display:block;position:relative;border:2px dashed #6a5688;border-radius:14px;padding:18px 12px;text-align:center;cursor:pointer;overflow-wrap:anywhere;transition:.25s}
+.drop:hover,.drop.over{border-color:var(--amber);background:#ffb54718;transform:translateY(-2px)}
+.drop:focus-within{outline:2px solid var(--amber)}
 .drop input{position:absolute;opacity:0;width:1px;height:1px}
 .drop b,.drop small{display:block}
 .drop small{color:var(--muted)}
-.ready .drop{border-style:solid;border-color:var(--mint)}
+.ready .drop{border-style:solid;border-color:var(--amber)}
 .bad .drop{border-color:var(--err)}
 .bad small{color:var(--err)}
 audio{width:100%;margin-top:10px}
-.tip{color:var(--muted);font-size:14px}
-button{width:100%;min-height:54px;border:0;border-radius:13px;background:var(--mint);color:#07140f;font:850 16px system-ui,sans-serif;cursor:pointer;transition:transform .15s,opacity .25s,filter .2s}
-button:hover:enabled{filter:brightness(1.1)}
-button:active:enabled{transform:scale(.98)}
-button:focus-visible{outline:3px solid var(--text);outline-offset:2px}
-button:disabled{opacity:.35;cursor:not-allowed}
+fieldset label{display:block;margin:10px 0}
+select,input[type=range]{display:block;width:100%;min-height:36px;accent-color:var(--coral);font:16px system-ui,sans-serif}
+select{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:6px}
+canvas{display:block;width:100%;height:170px;border-radius:12px;background:var(--bg);touch-action:none;cursor:ew-resize}
+.row{display:flex;gap:6px;margin-top:8px}
+button{width:100%;min-height:48px;border:0;border-radius:14px;background:linear-gradient(100deg,var(--amber),var(--coral));color:#1c0f14;font:800 15px system-ui,sans-serif;cursor:pointer;transition:transform .15s,opacity .25s,filter .2s}
+.row button{background:var(--line);color:var(--text)}
+button:hover:enabled{filter:brightness(1.12)}
+button:active:enabled{transform:scale(.96)}
+button:focus-visible{outline:3px solid var(--text)}
+button:disabled{opacity:.35}
 #status{min-height:48px;text-align:center}
 ol{padding-left:22px;color:var(--muted)}
-fieldset{border:1px solid var(--line);border-radius:18px;background:var(--panel);margin:0 0 14px;padding:14px}
-fieldset label{display:block;margin:8px 0}
-select,input[type=range]{display:block;width:100%;accent-color:var(--mint);font:16px system-ui,sans-serif}
-a{color:var(--mint);display:block;text-align:center;padding:14px;font-weight:700}
+a{color:var(--amber);display:block;text-align:center;padding:14px;font-weight:800}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -66,12 +73,19 @@ a{color:var(--mint);display:block;text-align:center;padding:14px;font-weight:700
   </section>
 </div>
 <p class="tip">Maslahat: minusni naushnikda eshitib yozing, imkon bo‘lsa WAV ishlating va mikrofon masofasini o‘zgartirmang.</p>
-<fieldset><legend>Autotune</legend>
+<fieldset id="align" hidden><legend>Ovozni minusga moslash</legend>
+<p class="tip">Pastdagi pushti to‘lqinni barmoq bilan suring. Yuqoridagi minusga bossangiz, o‘sha joydan eshitasiz.</p>
+<canvas id="wave" aria-label="Minus va vokal vaqt chizig‘i"></canvas>
+<div class="row"><button type="button" id="play">▶ Birga tinglash</button><button type="button" id="zoom">🔍 Yaqinlashtirish</button></div>
+<label>Vokal boshlanishi: <output></output> ms<input id="offset" type="range" min="0" max="1000" value="0"></label>
+<div class="row"><button type="button" data-n="-1000">−1 s</button><button type="button" data-n="-100">−0.1</button><button type="button" data-n="-10">−0.01</button><button type="button" data-n="10">+0.01</button><button type="button" data-n="100">+0.1</button><button type="button" data-n="1000">+1 s</button></div>
+<div class="row"><button type="button" id="auto">Shu atrofda avtomatik aniqlash</button></div></fieldset>
+<fieldset><legend>Uslub va autotune</legend>
+<label>Miks uslubi<select id="style"><option value="pop">Pop: yorqin va keng</option><option value="clean">Toza va yaqin</option><option value="hall">Katta zal</option></select></label>
 <label>Qo‘shiq tonalligi<select id="key"></select></label>
 <label>Kuchi: <output></output>%<input id="tune" type="range" min="0" max="100" value="35"></label>
 <label>Shovqinni kamaytirish: <output></output>%<input id="noise" type="range" min="0" max="100" value="60"></label></fieldset>
 <fieldset id="manual" hidden><legend>Qo‘lda sozlash</legend>
-<label>Vokal surilishi (musbat = kechroq): <output></output> ms<input id="offset" type="range" min="-1500" max="1500" value="0"></label>
 <label>Vokal (avtomatik balansga qo‘shimcha): <output></output> dB<input id="vocalDb" type="range" min="-12" max="12" step="0.5" value="0"></label>
 <label>Minus: <output></output> dB<input id="backDb" type="range" min="-18" max="6" step="0.5" value="0"></label>
 <label>Reverb: <output></output><input id="reverb" type="range" min="0" max="0.5" step="0.01" value="0.15"></label>
@@ -83,7 +97,7 @@ a{color:var(--mint);display:block;text-align:center;padding:14px;font-weight:700
 <a id="save" hidden download="navorix-miks.wav">WAV yuklab olish</a>
 <h2>Ishlov bosqichlari</h2>
 <ol>
-  <li>Millisekundgacha sinxronlash</li>
+  <li>Ovozni minusga moslash</li>
   <li>Pitch correction</li>
   <li>EQ, compressor, de-esser, reverb</li>
   <li>WAV eksport</li>
@@ -103,6 +117,7 @@ for (let n = 0; n < 32; n++) {
 }
 
 function update() {
+  showAlign();
   const count = tracks.filter(t => t.classList.contains('ready')).length;
   start.disabled = count < 2;
   status.textContent = count === 2 ? 'Ikkala fayl tayyor.' : count === 1 ? 'Yana bitta fayl tanlang.' : 'Ikkala audio faylni tanlang.';
@@ -409,7 +424,7 @@ function wav(buf) {
   const ch = [buf.getChannelData(0), buf.getChannelData(buf.numberOfChannels > 1 ? 1 : 0)], n = buf.length, view = new DataView(new ArrayBuffer(44 + n * 4));
   let peak = 0;
   ch.forEach(c => { for (let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(c[i])); });
-  const gain = peak > 0.89 ? 0.89 / peak : 1;
+  const gain = peak ? 0.89 / peak : 1;
   const text = (at, s) => { for (let i = 0; i < s.length; i++) view.setUint8(at + i, s.charCodeAt(i)); };
   text(0, 'RIFF'); view.setUint32(4, 36 + n * 4, true); text(8, 'WAVEfmt ');
   view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 2, true);
@@ -426,7 +441,9 @@ async function processVocal(buf) {
   src.buffer = buf;
   const comp = ctx.createDynamicsCompressor();
   comp.threshold.value = settings.thresholdDb; comp.ratio.value = settings.ratio; comp.attack.value = 0.005; comp.release.value = 0.15;
-  src.connect(filter('highpass', settings.lowcutHz)).connect(filter('peaking', 3500, settings.presenceDb)).connect(comp).connect(ctx.destination);
+  const second = ctx.createDynamicsCompressor();
+  second.threshold.value = -16; second.ratio.value = 4; second.attack.value = 0.002; second.release.value = 0.08;
+  src.connect(filter('highpass', settings.lowcutHz)).connect(filter('peaking', 300, -3)).connect(filter('peaking', 3500, settings.presenceDb)).connect(filter('highshelf', 9000, $('style').value === 'clean' ? 1.5 : 3)).connect(comp).connect(second).connect(ctx.destination);
   src.start(0);
   return ctx.startRendering();
 }
@@ -439,24 +456,36 @@ async function mix() {
   const backDb = Number($('backDb').value);
   const auto = level(data.back.getChannelData(0)).rms + backDb + 1.5 - level(voice.getChannelData(0)).rms;
   const ctx = new OfflineAudioContext(2, length, SR);
+  const look = { pop: { wide: 0.22, echo: 0.1, room: 1.4, verb: 1 }, clean: { wide: 0.08, echo: 0, room: 0.8, verb: 0.6 }, hall: { wide: 0.15, echo: 0.14, room: 2.6, verb: 1.8 } }[$('style').value];
   const gain = db => { const g = ctx.createGain(); g.gain.value = Math.pow(10, db / 20); return g; };
+  const amp = v => { const g = ctx.createGain(); g.gain.value = v; return g; };
+  const master = ctx.createDynamicsCompressor();
+  master.threshold.value = -12; master.ratio.value = 2; master.attack.value = 0.02; master.release.value = 0.2;
+  master.connect(ctx.destination);
+  // Minusda vokal uchun joy ochiladi
+  const dip = ctx.createBiquadFilter();
+  dip.type = 'peaking'; dip.frequency.value = 2500; dip.Q.value = 0.8; dip.gain.value = -2.5;
   const back = ctx.createBufferSource();
   back.buffer = data.back;
   const fade = gain(backDb);
   fade.gain.setValueAtTime(fade.gain.value, Math.max(0, length / SR - 2));
   fade.gain.linearRampToValueAtTime(0, length / SR);
-  back.connect(fade).connect(ctx.destination);
+  back.connect(dip).connect(fade).connect(master);
   const src = ctx.createBufferSource();
   src.buffer = voice;
   const out = gain(Math.max(-30, Math.min(30, auto)) + Number($('vocalDb').value));
-  src.connect(out).connect(ctx.destination);
-  const impulse = ctx.createBuffer(2, SR * 1.2, SR);
-  for (let c = 0; c < 2; c++) { const x = impulse.getChannelData(c); for (let i = 0; i < x.length; i++) x[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / x.length, 3) * 0.05; }
-  const verb = ctx.createConvolver(), wet = ctx.createGain();
-  verb.buffer = impulse; wet.gain.value = Number($('reverb').value);
-  out.connect(verb).connect(wet).connect(ctx.destination);
+  src.connect(out).connect(master);
+  const side = (time, pan, amount) => { const d = ctx.createDelay(1), p = ctx.createStereoPanner(); d.delayTime.value = time; p.pan.value = pan; out.connect(d).connect(amp(amount)).connect(p).connect(master); };
+  side(0.017, -0.8, look.wide); side(0.026, 0.8, look.wide);
+  side(0.24, -0.35, look.echo); side(0.36, 0.35, look.echo * 0.7);
+  const impulse = ctx.createBuffer(2, Math.round(SR * look.room), SR);
+  for (let c = 0; c < 2; c++) { const x = impulse.getChannelData(c); let last = 0; for (let i = 0; i < x.length; i++) { last += 0.45 * (Math.random() * 2 - 1 - last); x[i] = last * Math.pow(1 - i / x.length, 3) * 0.08; } }
+  const early = ctx.createDelay(1), verb = ctx.createConvolver();
+  early.delayTime.value = 0.03; verb.buffer = impulse;
+  out.connect(early).connect(verb).connect(amp(Number($('reverb').value) * look.verb)).connect(master);
   back.start(0);
-  if (offset >= 0) src.start(offset); else src.start(0, -offset);
+  const at = offset - 0.012;
+  if (at >= 0) src.start(at); else src.start(0, -at);
   const blob = wav(await ctx.startRendering());
   if (cache !== data) return;
   if (outUrl) URL.revokeObjectURL(outUrl);
@@ -482,8 +511,7 @@ start.onclick = () => run(async () => {
   for (let c = 0; c < raw.numberOfChannels; c++) { const x = raw.getChannelData(c); for (let i = 0; i < x.length; i++) mono[i] += x[i] / raw.numberOfChannels; }
   status.textContent = 'Shovqin tozalanmoqda…'; await pause();
   const clean = await denoise(mono, Number($('noise').value) / 100);
-  status.textContent = 'Sinxronlanmoqda…'; await pause();
-  const sync = findOffset(clean, back.getChannelData(0));
+  stopPreview();
   status.textContent = 'Autotune ishlayapti…'; await pause();
   let tuned = clean;
   const strength = Number($('tune').value) / 100;
@@ -499,16 +527,127 @@ start.onclick = () => run(async () => {
     if (ai.settings) { settings = ai.settings; reverb = settings.reverb; note = 'Sozlamalarni Gemini tanladi.'; }
   } catch (e) {}
   if (!same()) return;
-  cache = { back: back, vocal: vocal };
-  $('offset').max = Math.round(back.duration * 1000);
-  $('offset').value = sync.ms; $('vocalDb').value = 0; $('backDb').value = -2; $('reverb').value = reverb;
+  cache = { back: back, vocal: vocal }; $('vocalDb').value = 0; $('backDb').value = -2; $('reverb').value = reverb;
   labels();
   status.textContent = 'Miks qilinmoqda…';
   await mix();
   if (!cache) return;
   $('manual').hidden = false;
-  status.textContent = 'Tayyor. ' + note + (sync.sure ? ' Surilish: ' + sync.ms + ' ms.' : ' Sinxronni aniq topib bo‘lmadi, qo‘lda suring.');
+  status.textContent = 'Tayyor. ' + note;
 });
+// --- Qo'lda moslash ---
+let live = null, sources = [], position = 0, startedAt = 0, zoomed = false, drag = null, shown = null, peaks = [];
+const canvas = $('wave');
+const seconds = () => Number($('offset').value) / 1000;
+function envelope(buf) {
+  const d = buf.getChannelData(0), step = SR / 100, out = new Float32Array(Math.ceil(d.length / step));
+  let top = 0.001;
+  for (let i = 0; i < d.length; i++) { const k = Math.floor(i / step), a = Math.abs(d[i]); if (a > out[k]) out[k] = a; if (a > top) top = a; }
+  return out.map(v => v / top);
+}
+function view() {
+  const all = Math.max(tracks[0].buf.duration, seconds() + tracks[1].buf.duration);
+  if (!zoomed) return { from: Math.min(0, seconds()), span: all - Math.min(0, seconds()) };
+  return { from: (drag ? drag.from : live ? now() - 6 : seconds() - 4), span: 16 };
+}
+function now() { return live ? position + live.currentTime - startedAt : position; }
+function draw() {
+  if ($('align').hidden) return;
+  const w = canvas.width = canvas.clientWidth * 2, h = canvas.height = 340, g = canvas.getContext('2d'), v = view();
+  [[0, 0, '#ffb547'], [1, seconds(), '#ff6f7d']].forEach(([n, at, color]) => {
+    g.fillStyle = color;
+    for (let x = 0; x < w; x += 4) {
+      const a = Math.floor((v.from + x / w * v.span - at) * 100), b = Math.floor((v.from + (x + 4) / w * v.span - at) * 100);
+      if (b < 0 || a >= peaks[n].length) continue;
+      let m = 0;
+      for (let i = Math.max(0, a); i <= b && i < peaks[n].length; i++) m = Math.max(m, peaks[n][i]);
+      const tall = Math.max(2, m * 150);
+      g.fillRect(x, 85 + n * 170 - tall / 2, 3, tall);
+    }
+  });
+  g.fillStyle = '#fbf6ef';
+  g.fillRect((now() - v.from) / v.span * w, 0, 3, h);
+  g.font = '22px system-ui';
+  g.fillText('Minus', 10, 26); g.fillText('Vokal', 10, 196);
+}
+function stopPreview() {
+  if (!live) return;
+  position = Math.max(0, now());
+  sources.forEach(x => x.stop());
+  live.close(); live = null;
+  $('play').textContent = '▶ Birga tinglash';
+  playing(); draw();
+}
+function startPreview() {
+  stopPreview();
+  tracks.forEach(t => t.querySelector('audio').pause());
+  $('result').pause();
+  live = new AudioContext();
+  startedAt = live.currentTime;
+  sources = tracks.map((t, n) => {
+    const src = live.createBufferSource(), rel = (n ? seconds() : 0) - position;
+    src.buffer = t.buf;
+    src.connect(live.destination);
+    if (rel >= 0) src.start(startedAt + rel); else if (-rel < t.buf.duration) src.start(startedAt, -rel); else src.start(startedAt, t.buf.duration);
+    return src;
+  });
+  $('play').textContent = '⏸ To‘xtatish';
+  const tick = () => {
+    if (!live) return;
+    draw();
+    if (now() > Math.max(tracks[0].buf.duration, seconds() + tracks[1].buf.duration)) { stopPreview(); position = 0; return; }
+    requestAnimationFrame(tick);
+  };
+  eq.classList.add('on');
+  tick();
+}
+function move(ms, restart) {
+  const input = $('offset');
+  input.value = Math.round(ms);
+  labels(); draw();
+  if (restart && live) { position = Math.max(0, seconds() - 2); startPreview(); }
+}
+function showAlign() {
+  const ready = tracks.every(t => t.buf);
+  if (ready && shown === tracks[0].buf && peaks.source === tracks[1].buf) return;
+  stopPreview();
+  $('align').hidden = !ready;
+  if (!ready) { shown = null; return; }
+  shown = tracks[0].buf;
+  peaks = tracks.map(t => envelope(t.buf));
+  peaks.source = tracks[1].buf;
+  $('offset').min = -Math.round(tracks[1].buf.duration * 1000);
+  $('offset').max = Math.round(tracks[0].buf.duration * 1000);
+  position = 0;
+  move(0);
+}
+canvas.onpointerdown = e => {
+  const box = canvas.getBoundingClientRect(), v = view();
+  if (e.clientY - box.top < box.height / 2) {
+    const playingNow = !!live;
+    stopPreview();
+    position = Math.max(0, v.from + (e.clientX - box.left) / box.width * v.span);
+    if (playingNow) startPreview(); else draw();
+    return;
+  }
+  canvas.setPointerCapture(e.pointerId);
+  drag = { x: e.clientX, ms: seconds() * 1000, scale: v.span * 1000 / box.width, from: v.from };
+};
+canvas.onpointermove = e => { if (drag) move(drag.ms + (e.clientX - drag.x) * drag.scale); };
+canvas.onpointerup = canvas.onpointercancel = () => { if (!drag) return; drag = null; move(seconds() * 1000, true); };
+$('play').onclick = () => live ? stopPreview() : startPreview();
+$('zoom').onclick = () => { zoomed = !zoomed; $('zoom').textContent = zoomed ? '🔍 Butun qo‘shiq' : '🔍 Yaqinlashtirish'; draw(); };
+$('offset').oninput = draw;
+$('offset').onchange = () => move(seconds() * 1000, true);
+document.querySelectorAll('[data-n]').forEach(b => b.onclick = () => move(seconds() * 1000 + Number(b.dataset.n), true));
+$('auto').onclick = () => {
+  const back = tracks[0].buf.getChannelData(0), vocal = tracks[1].buf.getChannelData(0), at = Math.round(seconds() * SR);
+  const part = new Float32Array(vocal.length + 2 * SR);
+  for (let i = 0; i < part.length; i++) part[i] = back[at + i] || 0;
+  const found = findOffset(vocal, part);
+  if (found.sure) move(seconds() * 1000 + found.ms, true);
+  status.textContent = found.sure ? 'Surildi: ' + found.ms + ' ms. Eshitib tekshiring.' : 'Aniq topib bo‘lmadi, qo‘lda suring.';
+};
 $('remix').onclick = () => run(async () => { status.textContent = 'Miks qilinmoqda…'; await mix(); status.textContent = 'Yangi miks tayyor.'; });
 </script>
 </body>
