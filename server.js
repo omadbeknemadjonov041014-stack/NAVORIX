@@ -68,10 +68,11 @@ a{color:var(--mint);display:block;text-align:center;padding:14px;font-weight:700
 <p class="tip">Maslahat: minusni naushnikda eshitib yozing, imkon bo‘lsa WAV ishlating va mikrofon masofasini o‘zgartirmang.</p>
 <fieldset><legend>Autotune</legend>
 <label>Qo‘shiq tonalligi<select id="key"></select></label>
-<label>Kuchi: <output></output>%<input id="tune" type="range" min="0" max="100" value="70"></label></fieldset>
+<label>Kuchi: <output></output>%<input id="tune" type="range" min="0" max="100" value="35"></label>
+<label>Shovqinni kamaytirish: <output></output>%<input id="noise" type="range" min="0" max="100" value="60"></label></fieldset>
 <fieldset id="manual" hidden><legend>Qo‘lda sozlash</legend>
 <label>Vokal surilishi (musbat = kechroq): <output></output> ms<input id="offset" type="range" min="-1500" max="1500" value="0"></label>
-<label>Vokal: <output></output> dB<input id="vocalDb" type="range" min="-18" max="24" step="0.5" value="0"></label>
+<label>Vokal (avtomatik balansga qo‘shimcha): <output></output> dB<input id="vocalDb" type="range" min="-12" max="12" step="0.5" value="0"></label>
 <label>Minus: <output></output> dB<input id="backDb" type="range" min="-18" max="6" step="0.5" value="0"></label>
 <label>Reverb: <output></output><input id="reverb" type="range" min="0" max="0.5" step="0.01" value="0.15"></label>
 <button id="remix" type="button">Qayta miks qilish</button></fieldset>
@@ -226,6 +227,48 @@ function findOffset(vocal, back) {
   const sure = sd > 0 && (bestScore - mean) / sd > 4;
   return { ms: sure ? best : 0, sure: sure };
 }
+// Spektral shovqin kamaytirish: eng jim joylardan shovqin namunasi olinadi
+function fft(re, im) {
+  const n = re.length;
+  for (let i = 1, j = 0; i < n; i++) {
+    let bit = n >> 1;
+    for (; j & bit; bit >>= 1) j ^= bit;
+    j ^= bit;
+    if (i < j) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; }
+  }
+  for (let len = 2; len <= n; len *= 2) {
+    const wr = Math.cos(-2 * Math.PI / len), wi = Math.sin(-2 * Math.PI / len);
+    for (let i = 0; i < n; i += len) for (let j = 0, cr = 1, ci = 0; j < len / 2; j++) {
+      const a = i + j, b = a + len / 2, xr = re[b] * cr - im[b] * ci, xi = re[b] * ci + im[b] * cr;
+      re[b] = re[a] - xr; im[b] = im[a] - xi; re[a] += xr; im[a] += xi;
+      const t = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = t;
+    }
+  }
+}
+async function denoise(d, amount) {
+  const N = 2048, H = 512, win = new Float32Array(N), re = new Float32Array(N), im = new Float32Array(N);
+  if (!amount || d.length < N * 4) return d;
+  for (let i = 0; i < N; i++) win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / N);
+  const load = p => { for (let i = 0; i < N; i++) { re[i] = (d[p + i] || 0) * win[i]; im[i] = 0; } };
+  const frames = [];
+  for (let p = 0; p + N <= d.length; p += H) { let e = 0; for (let i = 0; i < N; i++) e += d[p + i] * d[p + i]; if (e > 1e-7) frames.push([e, p]); }
+  frames.sort((a, b) => a[0] - b[0]);
+  const quiet = frames.slice(0, Math.max(1, Math.floor(frames.length * 0.1))), noise = new Float32Array(N);
+  for (const q of quiet) { load(q[1]); fft(re, im); for (let k = 0; k < N; k++) noise[k] += Math.hypot(re[k], im[k]) / quiet.length; }
+  const out = new Float32Array(d.length), gain = new Float32Array(N).fill(1), floor = 1 - 0.9 * amount;
+  for (let p = -N + H, f = 0; p < d.length; p += H, f++) {
+    load(p); fft(re, im);
+    for (let k = 0; k < N; k++) {
+      const g = Math.max(floor, 1 - Math.pow(2 * noise[k] / (Math.hypot(re[k], im[k]) + 1e-9), 2));
+      gain[k] = g > gain[k] ? g : 0.6 * gain[k] + 0.4 * g;
+      re[k] *= gain[k]; im[k] *= -gain[k];
+    }
+    fft(re, im);
+    for (let i = 0; i < N; i++) { const at = p + i; if (at >= 0 && at < d.length) out[at] += re[i] / N * win[i] / 1.5; }
+    if (f % 500 === 499) await pause();
+  }
+  return out;
+}
 // YIN usulida nota balandligini aniqlash
 async function pitchTrack(d, sr) {
   const k = Math.max(1, Math.round(sr / 11025)), rate = sr / k, x = new Float32Array(Math.floor(d.length / k));
@@ -263,7 +306,7 @@ function ratios(f0, key, strength) {
     const midi = 69 + 12 * Math.log2(f / 440);
     let target = null;
     for (let m = Math.floor(midi) - 2; m <= midi + 3; m++) if (allowed(m) && (target === null || Math.abs(m - midi) < Math.abs(target - midi))) target = m;
-    smooth += 0.35 * (Math.pow(2, (target - midi) * strength / 12) - smooth);
+    smooth += 0.12 * (Math.pow(2, (target - midi) * strength / 12) - smooth);
     return smooth;
   });
 }
@@ -278,14 +321,15 @@ function shift(d, sr, track, ratio) {
     marks.push({ at: m, T: T, voiced: !!f });
     t = Math.max(t + Math.round(T / 2), m + T);
   }
-  for (let s = 0, i = 0; s < n;) {
+  for (let s = marks.length ? marks[0].at : 0, i = 0; s < n;) {
     while (i + 1 < marks.length && Math.abs(marks[i + 1].at - s) <= Math.abs(marks[i].at - s)) i++;
     const g = marks[i], c = Math.round(s);
     for (let j = -g.T; j <= g.T; j++) {
       const from = g.at + j, to = c + j;
       if (from >= 0 && from < n && to >= 0 && to < n) { const w = 0.5 + 0.5 * Math.cos(Math.PI * j / g.T); out[to] += d[from] * w; weight[to] += w; }
     }
-    s += g.voiced ? g.T / ratio[frame(s)] : g.T;
+    const gap = i + 1 < marks.length ? marks[i + 1].at - g.at : g.T;
+    s += g.voiced ? gap / ratio[frame(s)] : gap;
   }
   for (let i = 0; i < n; i++) if (weight[i] > 0.001) out[i] /= weight[i];
   return out;
@@ -303,27 +347,38 @@ function wav(buf) {
   for (let i = 0; i < n; i++) for (let c = 0; c < 2; c++) view.setInt16(44 + i * 4 + c * 2, ch[c][i] * gain * 32767, true);
   return new Blob([view], { type: 'audio/wav' });
 }
+// Vokalni alohida ishlab, so'ng haqiqiy balandligini o'lchaymiz
+async function processVocal(buf) {
+  const ctx = new OfflineAudioContext(1, buf.length, SR);
+  const filter = (type, freq, db) => { const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; if (db !== undefined) f.gain.value = db; return f; };
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  const comp = ctx.createDynamicsCompressor();
+  comp.threshold.value = settings.thresholdDb; comp.ratio.value = settings.ratio; comp.attack.value = 0.005; comp.release.value = 0.15;
+  src.connect(filter('highpass', settings.lowcutHz)).connect(filter('peaking', 3500, settings.presenceDb)).connect(comp).connect(ctx.destination);
+  src.start(0);
+  return ctx.startRendering();
+}
 async function mix() {
   const data = cache, offset = Number($('offset').value) / 1000;
   const length = Math.max(data.back.length, data.vocal.length + Math.round(offset * SR)) + SR;
+  const voice = await processVocal(data.vocal);
+  const backDb = Number($('backDb').value);
+  const auto = level(data.back.getChannelData(0)).rms + backDb + 1.5 - level(voice.getChannelData(0)).rms;
   const ctx = new OfflineAudioContext(2, length, SR);
   const gain = db => { const g = ctx.createGain(); g.gain.value = Math.pow(10, db / 20); return g; };
-  const filter = (type, freq, db) => { const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; if (db !== undefined) f.gain.value = db; return f; };
   const back = ctx.createBufferSource();
   back.buffer = data.back;
-  back.connect(gain(Number($('backDb').value))).connect(ctx.destination);
+  back.connect(gain(backDb)).connect(ctx.destination);
   const src = ctx.createBufferSource();
-  src.buffer = data.vocal;
-  const comp = ctx.createDynamicsCompressor();
-  comp.threshold.value = settings.thresholdDb; comp.ratio.value = settings.ratio; comp.attack.value = 0.005; comp.release.value = 0.15;
-  const level = gain(Number($('vocalDb').value));
-  src.connect(filter('highpass', settings.lowcutHz)).connect(filter('peaking', 3500, settings.presenceDb)).connect(comp).connect(level);
-  level.connect(ctx.destination);
-  const impulse = ctx.createBuffer(2, SR * 1.5, SR);
+  src.buffer = voice;
+  const out = gain(Math.max(-30, Math.min(30, auto)) + Number($('vocalDb').value));
+  src.connect(out).connect(ctx.destination);
+  const impulse = ctx.createBuffer(2, SR * 1.2, SR);
   for (let c = 0; c < 2; c++) { const x = impulse.getChannelData(c); for (let i = 0; i < x.length; i++) x[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / x.length, 3) * 0.05; }
   const verb = ctx.createConvolver(), wet = ctx.createGain();
   verb.buffer = impulse; wet.gain.value = Number($('reverb').value);
-  level.connect(verb).connect(wet).connect(ctx.destination);
+  out.connect(verb).connect(wet).connect(ctx.destination);
   back.start(0);
   if (offset >= 0) src.start(offset); else src.start(0, -offset);
   const blob = wav(await ctx.startRendering());
@@ -349,26 +404,27 @@ start.onclick = () => run(async () => {
   const back = await decode(files[0]), raw = await decode(files[1]);
   const mono = new Float32Array(raw.length);
   for (let c = 0; c < raw.numberOfChannels; c++) { const x = raw.getChannelData(c); for (let i = 0; i < x.length; i++) mono[i] += x[i] / raw.numberOfChannels; }
+  status.textContent = 'Shovqin tozalanmoqda…'; await pause();
+  const clean = await denoise(mono, Number($('noise').value) / 100);
   status.textContent = 'Sinxronlanmoqda…'; await pause();
-  const sync = findOffset(mono, back.getChannelData(0));
+  const sync = findOffset(clean, back.getChannelData(0));
   status.textContent = 'Autotune ishlayapti…'; await pause();
-  let tuned = mono;
+  let tuned = clean;
   const strength = Number($('tune').value) / 100;
-  if (strength) { const track = await pitchTrack(mono, SR); tuned = shift(mono, SR, track, ratios(track.f0, $('key').value, strength)); }
+  if (strength) { const track = await pitchTrack(clean, SR); tuned = shift(clean, SR, track, ratios(track.f0, $('key').value, strength)); }
   const vocal = new AudioBuffer({ length: tuned.length, sampleRate: SR });
   vocal.copyToChannel(tuned, 0);
   status.textContent = 'AI sozlamalarni tanlayapti…';
   const v = level(tuned), b = level(back.getChannelData(0));
-  const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
-  let vocalDb = clamp(b.rms - v.rms + 2, -12, 18), backDb = -2, reverb = 0.15, note = 'AI ulanmadi, standart sozlama ishlatildi.';
+  let reverb = 0.12, note = 'AI ulanmadi, standart sozlama ishlatildi.';
   try {
     const res = await fetch('/api/settings', { method: 'POST', body: JSON.stringify({ vocal: v, instrumental: b }), signal: AbortSignal.timeout(20000) });
     const ai = await res.json();
-    if (ai.settings) { settings = ai.settings; vocalDb = settings.vocalDb; backDb = settings.backDb; reverb = settings.reverb; note = 'Sozlamalarni Gemini tanladi.'; }
+    if (ai.settings) { settings = ai.settings; reverb = settings.reverb; note = 'Sozlamalarni Gemini tanladi.'; }
   } catch (e) {}
   if (!same()) return;
   cache = { back: back, vocal: vocal };
-  $('offset').value = sync.ms; $('vocalDb').value = vocalDb; $('backDb').value = backDb; $('reverb').value = reverb;
+  $('offset').value = sync.ms; $('vocalDb').value = 0; $('backDb').value = -2; $('reverb').value = reverb;
   labels();
   status.textContent = 'Miks qilinmoqda…';
   await mix();
@@ -383,12 +439,12 @@ $('remix').onclick = () => run(async () => { status.textContent = 'Miks qilinmoq
 
 const port = process.env.PORT || 3000;
 const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
-const limits = { vocalDb: [-12, 18], backDb: [-12, 3], lowcutHz: [60, 150], presenceDb: [-3, 6], thresholdDb: [-36, -10], ratio: [1.5, 5], reverb: [0, 0.4] };
+const limits = { lowcutHz: [60, 150], presenceDb: [-3, 6], thresholdDb: [-36, -10], ratio: [1.5, 5], reverb: [0, 0.25] };
 let hits = [];
 
 async function askGemini(levels) {
   const prompt = 'You are a mixing engineer. Vocal and instrumental levels in dBFS: ' + levels +
-    '. Gains are added to these tracks; the vocal should sit about 1-3 dB above the instrumental. Reply with JSON holding numbers for these keys within [min,max]: ' + JSON.stringify(limits);
+    '. Level balance is automatic; choose only tone, compression and reverb. Reply with JSON holding numbers for these keys within [min,max]: ' + JSON.stringify(limits);
   const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': process.env.GEMINI_API_KEY },
